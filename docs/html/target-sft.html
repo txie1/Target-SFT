@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Target-SFT: A Unifying Lens on Supervised Fine-Tuning</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false})"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --blue: #2563eb;
+  --blue-light: #eff6ff;
+  --blue-mid: #bfdbfe;
+  --green: #059669;
+  --green-light: #ecfdf5;
+  --purple: #7c3aed;
+  --purple-light: #f5f3ff;
+  --amber: #d97706;
+  --slate: #64748b;
+  --text: #111827;
+  --muted: #6b7280;
+  --bg: #ffffff;
+  --bg-alt: #f9fafb;
+  --border: #e5e7eb;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--text);
+  background: var(--bg);
+}
+
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.page-wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Back link */
+.back-link {
+  display: block;
+  padding: 16px 24px;
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  max-width: 860px;
+  margin: 0 auto;
+}
+.back-link:hover { color: var(--blue); text-decoration: none; }
+.back-link::before { content: '← '; }
+
+/* ── Hero ── */
+.hero {
+  padding: 28px 0 20px;
+  text-align: center;
+}
+.hero-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--blue-light);
+  border: 1px solid var(--blue-mid);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  max-width: 700px;
+  margin: 0 auto 20px;
+}
+.hero-authors {
+  font-size: 15px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.hero-authors span { color: var(--text); font-weight: 500; }
+.hero-authors sup { color: var(--muted); font-weight: 400; font-size: 0.65em; }
+.hero-venue {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+.hero-venue sup { color: var(--muted); font-weight: 400; font-size: 0.7em; }
+.hero-venue .affil { display: inline-flex; align-items: center; gap: 0; vertical-align: middle; }
+.hero-venue .affil-logo { height: 22px; width: auto; vertical-align: middle; margin-right: 6px; }
+.hero-venue .affil-logo[alt="UCLA"] { height: 15px; }
+.hero-venue .affil sup { margin-right: 2px; }
+.hero-links {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 16px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: all .15s;
+  cursor: pointer;
+}
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: #1d4ed8; text-decoration: none; color: #fff; }
+.btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+.btn-outline:hover { border-color: var(--text); color: var(--text); text-decoration: none; }
+
+
+/* Pipeline diagram */
+.pipeline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  flex-wrap: wrap;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+.pipe-box {
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 18px;
+  text-align: center;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.pipe-box .label { font-weight: 600; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+.pipe-box .math-label { font-size: 12px; color: var(--muted); }
+.pipe-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 2px;
+}
+.pipe-arrow-line {
+  width: 36px;
+  height: 2px;
+  background: var(--border);
+  position: relative;
+}
+.pipe-arrow-line::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  border: 5px solid transparent;
+  border-left-color: var(--border);
+}
+.pipe-box.highlight { border-color: var(--blue); background: var(--blue-light); }
+.pipe-box.highlight .label { color: var(--blue); }
+
+/* ── Sections ── */
+section { padding: 56px 0; }
+section + section { border-top: 1px solid var(--border); }
+
+.section-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--blue);
+  margin-bottom: 8px;
+}
+.section-title {
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  margin-bottom: 10px;
+  line-height: 1.3;
+}
+.section-subtitle {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 800px;
+  margin-bottom: 36px;
+}
+
+/* Callout */
+.callout {
+  border-left: 3px solid var(--blue);
+  background: var(--blue-light);
+  border-radius: 0 8px 8px 0;
+  padding: 16px 20px;
+  margin: 24px 0;
+  font-style: italic;
+  color: #1e40af;
+  font-size: 15px;
+}
+.callout-green {
+  border-left-color: var(--green);
+  background: var(--green-light);
+  color: #065f46;
+}
+
+/* Equation block */
+.eq-block {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin: 20px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+/* Plain (boxless) equation — same spacing/centering, no background */
+.eq-plain {
+  padding: 4px 0;
+  margin: 18px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+/* Derivation block: labeled card for a worked example (e.g. SFT, p-loss).
+   Used in pairs/grids so parallel derivations read as parallel. */
+.deriv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 24px 0;
+}
+@media (max-width: 720px) { .deriv-grid { grid-template-columns: 1fr; } }
+
+.deriv {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.deriv-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+}
+.deriv-header .deriv-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.deriv-header .deriv-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.deriv-body { padding: 14px 18px 16px; font-size: 14px; }
+.deriv-row {
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.deriv-row:last-child { border-bottom: none; padding-bottom: 4px; }
+.deriv-row-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.deriv-math { overflow-x: auto; padding: 4px 0; text-align: center; }
+.deriv-prose { font-size: 13px; color: #94a3b8; line-height: 1.55; margin-top: 6px; }
+
+/* Variant accents matching the SFT/p-loss interpretation cards below the chart */
+.deriv-sft .deriv-label { background: #e2e8f0; color: #334155; }
+.deriv-sft .deriv-header { border-bottom-color: #cbd5e1; }
+.deriv-ploss .deriv-label { background: #fef3c7; color: #b45309; }
+.deriv-ploss .deriv-header { background: #fffbeb; border-bottom-color: #fde68a; }
+
+/* Step connector: replaces the dashed border between Logit gradient and Induced target */
+.deriv-row:has(+ .deriv-apply) { border-bottom: none; padding-bottom: 4px; }
+.deriv-apply {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 4px 0 10px;
+}
+.deriv-apply-line {
+  width: 1.5px;
+  height: 10px;
+  background: #cbd5e1;
+}
+.deriv-apply-label {
+  font-size: 10px;
+  color: #64748b;
+  padding: 3px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #fff;
+  margin: 1px 0;
+}
+.deriv-apply-arrow {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid #94a3b8;
+}
+
+/* Derivation disclosure (collapsible derivation block) */
+.deriv-disclosure {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-alt);
+  margin: 20px 0 24px;
+  overflow: hidden;
+  transition: background 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.deriv-disclosure[open] {
+  background: #fff;
+  border-color: #cbd5e1;
+  box-shadow: var(--shadow);
+}
+.deriv-disclosure-summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  list-style: none;
+  user-select: none;
+  transition: background 0.15s;
+}
+.deriv-disclosure-summary::-webkit-details-marker { display: none; }
+.deriv-disclosure-summary::marker { content: ''; }
+.deriv-disclosure-summary:hover { background: #f1f5f9; }
+.deriv-disclosure[open] .deriv-disclosure-summary:hover { background: #f8fafc; }
+.deriv-disclosure-chevron {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #94a3b8;
+  flex-shrink: 0;
+  transition: transform 0.22s ease, border-left-color 0.15s;
+}
+.deriv-disclosure[open] .deriv-disclosure-chevron {
+  transform: rotate(90deg);
+  border-left-color: var(--blue);
+}
+.deriv-disclosure-summary:hover .deriv-disclosure-chevron {
+  border-left-color: var(--blue);
+}
+.deriv-disclosure-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.deriv-disclosure-meta {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.deriv-disclosure-body {
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--border);
+}
+.deriv-disclosure-body > .deriv-grid {
+  margin: 14px 0 2px;
+}
+@media (max-width: 580px) {
+  .deriv-disclosure-meta { display: none; }
+}
+
+/* Key bullets */
+.key-bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 24px 0;
+}
+.key-bullets li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 15px;
+}
+.key-bullets .bullet-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+/* Design table */
+.design-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 24px 0;
+}
+.design-table th {
+  background: var(--bg-alt);
+  padding: 10px 16px;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 2px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.design-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.design-table tr:last-child td { border-bottom: none; }
+.design-table tr.highlight-row td { background: var(--green-light); font-weight: 600; }
+.design-table tr.highlight-row td:first-child { border-left: 3px solid var(--green); }
+
+.method-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tag-gray { background: #f1f5f9; color: #475569; }
+.tag-amber { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+.tag-blue { background: var(--blue-light); color: var(--blue); border: 1px solid var(--blue-mid); }
+.tag-purple { background: var(--purple-light); color: var(--purple); }
+.tag-green { background: var(--green-light); color: var(--green); border: 1px solid #a7f3d0; }
+
+/* Chart container */
+.chart-wrap {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin: 24px 0;
+}
+.chart-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.toggle-group {
+  display: flex;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.toggle-btn {
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--muted);
+  transition: all .15s;
+}
+.toggle-btn.active { background: var(--blue); color: #fff; }
+
+.slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.slider-wrap input[type=range] { width: 100px; accent-color: var(--blue); }
+.slider-val { font-weight: 600; color: var(--text); min-width: 30px; }
+
+.chart-canvas-wrap { height: 320px; position: relative; }
+
+/* 2D Method Map */
+.method-map-wrap {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin: 24px 0;
+}
+.method-map-wrap svg { display: block; margin: 0 auto; }
+
+/* Results grid */
+.results-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.filter-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--muted);
+  transition: all .15s;
+}
+.filter-btn.active { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+
+.results-chart-wrap { height: 340px; position: relative; }
+
+/* Method card */
+.method-card {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin: 24px 0;
+}
+.method-card.featured {
+  border-color: var(--green);
+  background: var(--green-light);
+}
+.method-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+@media (max-width: 600px) { .choice-grid { grid-template-columns: 1fr; } }
+.choice-item {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.choice-item .choice-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.choice-item .choice-eq { margin-bottom: 8px; }
+.choice-item .choice-interp { font-size: 13px; color: var(--muted); }
+
+/* Step cards (Label Trust · Residual · Target-SFT) */
+.step-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+.step-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.step-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+  line-height: 1;
+}
+.step-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.step-tag-amber { background: #fef3c7; color: #b45309; }
+.step-tag-blue  { background: #dbeafe; color: #1d4ed8; }
+.step-tag-green { background: #d1fae5; color: #065f46; }
+.step-tag .step-tag-num { font-size: 10.5px; opacity: 0.55; font-weight: 700; }
+/* Bring the middle-dot separator down to baseline (it sits too high otherwise) */
+.step-tag .step-tag-sep {
+  display: inline-block;
+  opacity: 0.5;
+  transform: translateY(0.18em);
+  margin: 0 1px;
+}
+.step-symbol { font-size: 13px; color: var(--muted); }
+.step-symbol-text { font-size: 13px; color: var(--muted); font-weight: 500; }
+.step-card-body {
+  padding: 10px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.step-text {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.6;
+  margin: 0;
+}
+.step-eq {
+  background: var(--bg-alt);
+  border-radius: 8px;
+  padding: 12px 20px;
+  text-align: center;
+  overflow-x: auto;
+}
+.step-caption {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0;
+}
+.step-card.step-highlight {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(5,150,105,0.08);
+}
+.step-card.step-highlight .step-card-header {
+  background: var(--green-light);
+  border-bottom-color: rgba(5,150,105,0.2);
+}
+/* Intuition boxes */
+.intuition-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 20px 0;
+}
+@media (max-width: 580px) { .intuition-grid { grid-template-columns: 1fr; } }
+.intuition-box {
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-size: 14px;
+  border: 1px solid transparent;
+}
+.intuition-box strong { display: block; margin-bottom: 4px; font-size: 13px; }
+.intuition-high { background: #eff6ff; border-color: #bfdbfe; }
+.intuition-high strong { color: var(--blue); }
+.intuition-low { background: #fdf4ff; border-color: #e9d5ff; }
+.intuition-low strong { color: var(--purple); }
+
+/* Takeaways */
+.takeaway-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 28px 0;
+}
+@media (max-width: 580px) { .takeaway-grid { grid-template-columns: 1fr; } }
+.takeaway-card {
+  border-radius: var(--radius);
+  padding: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-alt);
+}
+.takeaway-num {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--blue);
+  opacity: .25;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.takeaway-text { font-size: 14px; font-weight: 600; color: var(--text); }
+
+/* Footer */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 32px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Table of contents */
+.toc {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255,255,255,0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  padding: 11px 24px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+.toc a {
+  color: #94a3b8;
+  text-decoration: none;
+  transition: color .15s;
+}
+.toc a:hover { color: var(--text); text-decoration: none; }
+.toc a.active { color: var(--blue); }
+.toc-sep { color: #e2e8f0; margin: 0 7px; }
+
+/* Responsive */
+@media (max-width: 640px) {
+  .pipeline { flex-direction: column; }
+  .pipe-arrow { transform: rotate(90deg); }
+}
+
+/* Dual chart layout */
+.chart-figures-row {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+  margin: 0 auto;
+  flex-wrap: wrap;
+}
+.chart-figure {
+  flex: 0 0 280px;
+  max-width: 280px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Nudge the left subfigure (Loss Gradient) slightly leftward without affecting the right one */
+.chart-figures-row > .chart-figure:first-child {
+  margin-left: -50px;
+}
+@media (max-width: 620px) {
+  .chart-figures-row > .chart-figure:first-child { margin-left: 0; }
+}
+.chart-figure-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: 8px;
+}
+.chart-canvas-holder {
+  position: relative;
+}
+@media (max-width: 620px) {
+  .chart-figures-row { gap: 16px; }
+  .chart-figure { flex: 1 1 100%; max-width: 100%; }
+}
+.chart-math-label {
+  position: absolute;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(0, -50%);
+  display: none;
+  transition: opacity 0.2s;
+}
+.interp-card {
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+  transition: box-shadow 0.2s, transform 0.15s;
+}
+.interp-card:hover { transform: translateY(-1px); }
+
+/* ── Expandable table rows ── */
+tr.expandable { cursor: pointer; }
+tr.expandable:hover td { background: #f8fafc; }
+tr.expandable.open td { background: #f8fafc; border-bottom: none !important; }
+tr.expandable.highlight-row td,
+tr.expandable.highlight-row:hover td,
+tr.expandable.highlight-row.open td { background: var(--green-light); }
+.expand-chevron {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: #cbd5e1;
+  transition: transform 0.22s ease, color 0.15s;
+}
+tr.expandable:hover .expand-chevron { color: var(--blue); }
+tr.expandable.highlight-row:hover .expand-chevron { color: var(--green); }
+tr.expandable.open .expand-chevron { transform: rotate(90deg); color: var(--blue); }
+tr.expandable.highlight-row.open .expand-chevron { color: var(--green); }
+.detail-row td { padding: 0 !important; border: none !important; }
+.detail-row.open td { border-bottom: 1px solid var(--border) !important; }
+.detail-content {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.28s ease, padding 0.28s ease;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  background: #f8fafc;
+  font-size: 13px;
+}
+.detail-content.open { max-height: 500px; padding: 14px 16px 16px; }
+.detail-content.detail-featured { background: var(--green-light); }
+@media (max-width: 600px) { .detail-content { grid-template-columns: 1fr; } }
+.detail-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #9ca3af;
+  margin-bottom: 5px;
+}
+.detail-formula { overflow-x: auto; }
+.detail-motivation { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.detail-paper-link {
+  display: block;
+  margin-top: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--blue);
+  text-decoration: none;
+  letter-spacing: .01em;
+}
+.detail-paper-link:hover { text-decoration: underline; }
+
+/* ── Category left-border connector (expandable + detail row) ── */
+tr.expandable.cat-gray.open  td:first-child,
+tr.expandable.cat-amber.open td:first-child,
+tr.expandable.cat-blue.open  td:first-child,
+tr.expandable.cat-green.open td:first-child,
+.detail-row.open.cat-gray td,
+.detail-row.open.cat-amber td,
+.detail-row.open.cat-blue td,
+.detail-row.open.cat-green td { position: relative; }
+
+tr.expandable.cat-gray.open  td:first-child::before,
+tr.expandable.cat-amber.open td:first-child::before,
+tr.expandable.cat-blue.open  td:first-child::before,
+tr.expandable.cat-green.open td:first-child::before {
+  content: ''; position: absolute; left: 0; top: 5px; bottom: 0; width: 3px;
+  border-radius: 2px 2px 0 0;
+}
+.detail-row.open.cat-gray  td::before,
+.detail-row.open.cat-amber td::before,
+.detail-row.open.cat-blue  td::before,
+.detail-row.open.cat-green td::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 9px; width: 3px;
+  border-radius: 0 0 2px 2px;
+}
+
+tr.expandable.cat-gray.open  td:first-child::before,
+.detail-row.open.cat-gray  td::before { background: #94a3b8; }
+tr.expandable.cat-amber.open td:first-child::before,
+.detail-row.open.cat-amber td::before { background: var(--amber); }
+tr.expandable.cat-blue.open  td:first-child::before,
+.detail-row.open.cat-blue  td::before { background: var(--blue); }
+tr.expandable.cat-green.open td:first-child::before,
+.detail-row.open.cat-green td::before { background: var(--green); }
+tr.expandable.highlight-row.open td:first-child { border-left: none !important; }
+
+/* ── p_y adaptive behavior animation ── */
+@keyframes py-slide    { 0%,15%{left:5%}      85%,100%{left:95%} }
+@keyframes fade-low    { 0%,15%{opacity:1}    85%,100%{opacity:0.15} }
+@keyframes fade-high   { 0%,15%{opacity:0.15} 85%,100%{opacity:1} }
+@keyframes bar-label   { 0%,15%{width:5%}     85%,100%{width:95%} }
+@keyframes bar-teacher { 0%,15%{width:95%}    85%,100%{width:5%} }
+
+/* Animation classes — defined here so the reduced-motion block can override them */
+.bar-label-anim   { animation: bar-label   7s ease-in-out infinite alternate; }
+.bar-teacher-anim { animation: bar-teacher 7s ease-in-out infinite alternate; }
+.cursor-anim      { animation: py-slide    7s ease-in-out infinite alternate; }
+.fade-low-anim    { animation: fade-low    7s ease-in-out infinite alternate; }
+.fade-high-anim   { animation: fade-high   7s ease-in-out infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-label-anim   { animation: none; width: 50%; }
+  .bar-teacher-anim { animation: none; width: 50%; }
+  .cursor-anim      { animation: none; left: 50%; }
+  .fade-low-anim,
+  .fade-high-anim   { animation: none; opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ━━━━━━━━━━━━━━━ TOC ━━━━━━━━━━━━━━━ -->
+<nav class="toc">
+  <a href="#tldr">Overview</a><span class="toc-sep">·</span>
+  <a href="#motivation">Motivation</a><span class="toc-sep">·</span>
+  <a href="#example">Example</a><span class="toc-sep">·</span>
+  <a href="#framework">Framework</a><span class="toc-sep">·</span>
+  <a href="#unifying">Unify</a><span class="toc-sep">·</span>
+  <a href="#experiments">Target-SFT</a>
+  <!-- <a href="#takeaways">Takeaways</a> -->
+</nav>
+
+<!-- ━━━━━━━━━━━━━━━ HERO ━━━━━━━━━━━━━━━ -->
+<div class="page-wrap">
+<section class="hero">
+  <!-- <div class="hero-badge">NeurIPS 2026</div> -->
+  <!-- <h1>A Unifying Lens on Supervised Fine-Tuning Through Target Distribution Design</h1> -->
+  <h1>A Unifying Lens on SFT Through Target Distribution Design</h1>
+  <p class="hero-authors">
+    <span><a href="https://txie1.github.io/">Tong Xie</a><sup>1</sup></span> &nbsp;·&nbsp; <span><a href="https://banyuanhao.github.io/">Yuanhao Ban</a><sup>1,2</sup></span> &nbsp;·&nbsp;
+    <span><a href="https://yq-hong.github.io/">Yunqi Hong</a><sup>1</sup></span> &nbsp;·&nbsp; <span><a href="https://cownowan.github.io/">Sohyun An</a><sup>1</sup></span> &nbsp;·&nbsp;
+    <span><a href="https://yhangchen.github.io/">Yihang Chen</a><sup>1</sup></span> &nbsp;·&nbsp; <span><a href="https://web.cs.ucla.edu/~chohsieh/">Cho-Jui Hsieh</a><sup>1,2</sup></span>
+  </p>
+  <p class="hero-venue">
+    <span class="affil"><img class="affil-logo" src="../img/logos/ucla.png" alt="UCLA"><sup>1</sup>University of California, Los Angeles (UCLA)</span>
+    &nbsp;·&nbsp;
+    <span class="affil"><img class="affil-logo" src="../img/logos/arena.png" alt="Arena"><sup>2</sup>Arena</span>
+  </p>
+  <div class="hero-links">
+    <a class="btn btn-outline" href="#" aria-label="Paper">
+      <svg width="16" height="16" viewBox="0 0 100 100" fill="none" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="14" x2="82" y2="86" stroke="currentColor" stroke-width="16"/>
+        <line x1="18" y1="14" x2="82" y2="86" stroke="#fff" stroke-width="10"/>
+        <line x1="82" y1="14" x2="18" y2="86" stroke="currentColor" stroke-width="14"/>
+      </svg>
+      Paper
+    </a>
+    <a class="btn btn-outline" href="#" aria-label="Source code on GitHub">
+      <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.01c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.24 3.34.95.1-.74.4-1.24.73-1.52-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18.91-.25 1.89-.38 2.86-.39.97.01 1.95.14 2.86.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.18c0 .31.21.68.8.56 4.56-1.53 7.84-5.83 7.84-10.91C23.5 5.65 18.35.5 12 .5z"/></svg>
+      (Coming soon)
+    </a>
+  </div>
+
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ TL;DR ━━━━━━━━━━━━━━━ -->
+<section id="tldr" style="padding-top:28px;">
+  <div class="section-tag">Overview</div>
+  <div class="callout" style="margin-top:10px;">
+    SFT is usually studied through its loss function, but each loss implicitly defines a <strong>target distribution</strong> the model is pushed toward.  We make this view explicit with the <strong>Q-target framework</strong>, which unifies existing SFT variants under two key design choices, and propose <strong>Target-SFT</strong> to adaptively shape both choices.
+  </div>
+  <ul class="key-bullets">
+    <li>
+      <span class="bullet-icon">1</span>
+      <span><strong>Framework.</strong> We view the SFT target as a mixture $Q_t = \gamma_t \delta_{y_t} + (1-\gamma_t)\tilde\pi_t$, which relaxes imitation and allows alternatives when the label is uncertain.</span>
+    </li>
+    <li>
+      <span class="bullet-icon">2</span>
+      <span><strong>Unify.</strong> Many existing SFT variants represent implicit choices of $\gamma_t$ and $\tilde\pi_t$.</span>
+    </li>
+    <li>
+      <span class="bullet-icon">3</span>
+      <span><strong>Target-SFT.</strong> We design both branches explicitly: $\gamma_t$ via model probability, and $\tilde\pi_t$ via a teacher-guided distribution. It outperforms across all 10 SFT settings evaluated.</span>
+    </li>
+  </ul>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ MOTIVATION ━━━━━━━━━━━━━━━ -->
+<section id="motivation">
+  <div class="section-tag">Motivation</div>
+  <h2 class="section-title">Loss is a surrogate. What target does it lead to?</h2>
+  <p class="section-subtitle">Invert the cross-entropy gradient to find out: $Q_k = p_k - g_k$.</p>
+
+  <div class="chart-wrap" style="padding:12px 10px 0px;">
+    <img src="../img/pages/target_sft_main.png"
+         alt="Illustration: dataset token → loss gradients → induced target distribution"
+         style="width:100%;height:auto;display:block;border-radius:6px;">
+  </div>
+
+  <p>At each prefix $x_t$, the model outputs logits $z$ and a distribution $p = \text{softmax}(z)$. Now suppose there exists some target distribution $Q$ over the vocabulary that we want the model to match. If we train with cross-entropy towards $Q$, then the gradient with respect to a logit $k$ is</p>
+ 
+ 
+  <div class="eq-plain">
+    $$\frac{\partial \mathcal{L}_{\text{CE}}}{\partial z_k} = p_k - Q_k$$
+  </div>
+ 
+ 
+ Then given any differentiable loss $\mathcal{L}$ with logit gradient $g_k = \partial \mathcal{L}/\partial z_k$, we can invert this relationship to find the induced target distribution under this update rule:</p>
+ 
+ 
+  <div class="eq-plain">
+    $$Q_k := p_k - g_k$$
+  </div>
+ 
+ 
+  <p>This reveals what each loss is actually teaching the model, via the probability updates it defines.</p>
+ 
+ 
+  <!-- Pipeline diagram -->
+  <!-- <div class="pipeline" style="margin:24px auto;">
+    <div class="pipe-box">
+      <div class="label">SFT Loss</div>
+      <div class="math-label">$\mathcal{L}(z, y_t)$</div>
+    </div>
+    <div class="pipe-arrow">
+      <div class="pipe-arrow-line"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">gradient</div>
+    </div>
+    <div class="pipe-box">
+      <div class="label">Logit Update</div>
+      <div class="math-label">$g_k = \partial\mathcal{L}/\partial z_k$</div>
+    </div>
+    <div class="pipe-arrow">
+      <div class="pipe-arrow-line"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">invert</div>
+    </div>
+    <div class="pipe-box highlight">
+      <div class="label">Target Distribution</div>
+      <div class="math-label">$Q_k = p_k - g_k$</div>
+    </div>
+  </div> -->
+
+  <!-- <div class="callout">
+    Loss is the mechanism. The induced target distribution is the learning signal.
+  </div> -->
+  <div class="callout" style="font-style:normal;">
+    <div style="font-size:15px;font-weight:600;color:#1e40af;line-height:1.2;margin-bottom:6px;">
+      Beyond the choice of loss, SFT is a choice of target distribution.
+    </div>
+    <div style="font-size:14px;color:#1e40af;opacity:0.78;font-style:italic;">
+      Loss is the mechanism; the target is what the model actually learns.
+    </div>
+  </div>
+ </section>
+ 
+
+<!-- ━━━━━━━━━━━━━━━ STANDARD SFT ━━━━━━━━━━━━━━━ -->
+<section id="example">
+  <div class="section-tag">Example</div>
+  <h2 class="section-title">From Loss to Target</h2>
+  <p class="section-subtitle">Standard SFT learns one-hot target $\delta_{y_t}$; p-loss interpolates from $p$ to $\delta_{y_t}$.</p>
+
+  <p>We illustrate this with two losses: <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:#e2e8f0;color:#334155;vertical-align:middle;">standard SFT</span> and <span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:#fef3c7;color:#b45309;vertical-align:middle;">p-loss</span> (a token-level variant that scales SFT loss by the model's current probability $p_y$). Applying $Q_k = p_k - g_k$ to each derives the target.</p>
+
+  <details class="deriv-disclosure">
+    <summary class="deriv-disclosure-summary">
+      <span class="deriv-disclosure-chevron" aria-hidden="true"></span>
+      <span class="deriv-disclosure-text">Step-by-step derivation</span>
+      <span class="deriv-disclosure-meta">Loss&nbsp;→&nbsp;Logit gradient&nbsp;→&nbsp;Induced target</span>
+    </summary>
+    <div class="deriv-disclosure-body">
+
+  <div class="deriv-grid">
+
+    <!-- SFT derivation -->
+    <div class="deriv deriv-sft">
+      <div class="deriv-header">
+        <span class="deriv-label">Standard SFT</span>
+      </div>
+      <div class="deriv-body">
+        <div class="deriv-row">
+          <div class="deriv-row-label">Loss</div>
+          <div class="deriv-math">$\mathcal{L}_\text{SFT} = -\log \pi_\theta(y_t \mid x_t)$</div>
+        </div>
+        <div class="deriv-row">
+          <div class="deriv-row-label">Logit gradient</div>
+          <div class="deriv-math">$g_k = \begin{cases} p_{y_t} - 1 & k = y_t \\ p_k & k \neq y_t \end{cases}$</div>
+        </div>
+        <div class="deriv-apply">
+          <div class="deriv-apply-line"></div>
+          <div class="deriv-apply-label">Apply $Q_k = p_k - g_k$</div>
+          <div class="deriv-apply-line"></div>
+          <div class="deriv-apply-arrow"></div>
+        </div>
+        <div class="deriv-row deriv-result">
+          <div class="deriv-row-label">Induced target</div>
+          <div class="deriv-math">$Q_\text{SFT}(k) = \delta_{y_t} = \begin{cases} 1 & k = y_t \\ 0 & k \neq y_t \end{cases}$</div>
+          <p class="deriv-prose">Places all probability mass on the observed token $y_t$.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- p-loss derivation -->
+    <div class="deriv deriv-ploss">
+      <div class="deriv-header">
+        <span class="deriv-label">p-loss</span>
+      </div>
+      <div class="deriv-body">
+        <div class="deriv-row">
+          <div class="deriv-row-label">Loss</div>
+          <div class="deriv-math">$\mathcal{L} = -\mathrm{sg}(p_y)\log\pi_\theta(y_t),\ \ p_y=\pi_\theta(y_t \mid x_t)$</div>
+        </div>
+        <div class="deriv-row">
+          <div class="deriv-row-label">Logit gradient</div>
+          <div class="deriv-math">$g_k = \begin{cases} -p_y(1 - p_y) & k = y_t \\ p_y\,p_k & k \neq y_t \end{cases}$</div>
+        </div>
+        <div class="deriv-apply">
+          <div class="deriv-apply-line"></div>
+          <div class="deriv-apply-label">Apply $Q_k = p_k - g_k$</div>
+          <div class="deriv-apply-line"></div>
+          <div class="deriv-apply-arrow"></div>
+        </div>
+        <div class="deriv-row deriv-result">
+          <div class="deriv-row-label">Induced target</div>
+          <div class="deriv-math">$Q_\text{p-loss}(k) = \begin{cases} 2p_y - p_y^2 & k = y_t \\ (1-p_y)\,p_k & k \neq y_t \end{cases}$</div>
+          <p class="deriv-prose">Target depends on $p_y$: stays close to current $p$ when uncertain, approaches $\delta_{y_t}$ only as $p_y \to 1$.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+    </div>
+  </details>
+
+
+  <div style="display:flex;align-items:baseline;gap:10px;margin:22px 0 18px;padding-top:18px;border-top:1px solid var(--border);">
+    <span style="flex-shrink:0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;">Interactive</span>
+    <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0;">This visualizes the comparison. It plots the effects of each loss function, on both the observed token $y_t$ (solid), and a non-observed token $k \ne y_t$ (dashed). Hover on legend to highlight corresponding curves.</p>
+  </div>
+    <div class="chart-wrap">
+      <!-- p_y slider -->
+      <div style="margin-bottom:16px;">
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">
+          Model probability in observed token: $p_y$ = <span id="pyVal" style="font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;">0.30</span>
+        </div>
+        <input type="range" id="pySlider" min="0" max="100" step="1" value="30"
+               style="width:100%;accent-color:#2563eb;cursor:pointer;" oninput="onPySlider(this.value)">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#b0b8c4;margin-top:-10px;padding:0 1px;">
+          <span>Low confidence</span><span>Medium</span><span>High confidence</span>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:14px;font-size:13px;align-items:center;row-gap:8px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;">Method</span>
+          <span style="background:#334155;color:#fff;font-size:11px;font-weight:600;padding:2px 9px;border-radius:4px;letter-spacing:.02em;cursor:default;"
+                onmouseenter="highlightMethod('sft')" onmouseleave="highlightMethod(null)">SFT</span>
+          <span style="background:#d97706;color:#fff;font-size:11px;font-weight:600;padding:2px 9px;border-radius:4px;letter-spacing:.02em;cursor:default;"
+                onmouseenter="highlightMethod('ploss')" onmouseleave="highlightMethod(null)">p-loss</span>
+        </div>
+        <div style="width:1px;height:16px;background:var(--border);"></div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <span style="font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;">Token</span>
+          <span style="display:flex;align-items:center;gap:6px;color:var(--muted);cursor:default;"
+                onmouseenter="highlightToken('observed')" onmouseleave="highlightToken(null)">
+            <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="#94a3b8" stroke-width="2"/></svg>Observed $y_t$
+          </span>
+          <span style="display:flex;align-items:center;gap:6px;color:var(--muted);cursor:default;"
+                onmouseenter="highlightToken('others')" onmouseleave="highlightToken(null)">
+            <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,3"/></svg>Other tokens $k$
+          </span>
+        </div>
+      </div>
+
+      <!-- Dual subfigures: title bundled with chart -->
+      <div class="chart-figures-row">
+        <figure class="chart-figure">
+          <figcaption class="chart-figure-title">Loss Gradient $\;\partial\mathcal{L}/\partial z_k$</figcaption>
+          <div class="chart-canvas-holder">
+            <canvas id="gradChart"></canvas>
+            <span id="grad-label-0" class="chart-math-label" style="color:#475569;">$1-p_y$</span>
+            <span id="grad-label-1" class="chart-math-label" style="color:#475569;">$-p_k$</span>
+            <span id="grad-label-2" class="chart-math-label" style="color:#d97706;">$p_y(1-p_y)$</span>
+            <span id="grad-label-3" class="chart-math-label" style="color:#d97706;">$-p_y p_k$</span>
+          </div>
+        </figure>
+        <figure class="chart-figure">
+          <figcaption class="chart-figure-title">Induced Q-Target</figcaption>
+          <div class="chart-canvas-holder">
+            <canvas id="compChart"></canvas>
+            <span id="comp-label-0" class="chart-math-label" style="color:#334155;">$1$</span>
+            <span id="comp-label-1" class="chart-math-label" style="color:#d97706;">$2p_y - p_y^2$</span>
+            <span id="comp-label-2" class="chart-math-label" style="color:#334155;">$0$</span>
+            <span id="comp-label-3" class="chart-math-label" style="color:#d97706;">$(1-p_y)\,p_k$</span>
+          </div>
+        </figure>
+      </div>
+
+      <!-- Notes -->
+      <p style="font-size:11px;color:#b0b8c4;text-align:center;margin-top:8px;margin-bottom:0;font-style:italic;">
+        x-axis = current model probability on the token of interest: $p_y$ for the observed token (solid), $p_k$ for other tokens (dashed).
+      </p>
+
+      <!-- Interpretation boxes -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
+
+        <!-- SFT card -->
+        <div id="sft-card" class="interp-card" style="background:#f8fafc;border:1px solid #e2e8f0;border-top:3px solid #334155;"
+             onmouseenter="highlightMethod('sft')" onmouseleave="highlightMethod(null)">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span style="width:16px;height:3px;background:#334155;display:inline-block;border-radius:2px;"></span>
+            <span style="font-size:11.5px;font-weight:700;color:#334155;letter-spacing:.04em;text-transform:uppercase;">SFT</span>
+          </div>
+          <p style="font-size:12px;font-weight:700;color:#1e293b;line-height:1.4;">
+            Constant updates
+          </p>
+          <p style="font-size:11.5px;color:#64748b;line-height:1.55;">
+            Gradient pulls toward $y_t$ and suppresses all $k$ with <em>fixed</em> strength, no matter how certain the model already is.
+          </p>
+          <div style="background:#eef2f7;border-radius:6px;padding:8px 10px;font-size:11.5px;line-height:1.5;margin-top:auto;">
+            <span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px;">Q-target</span>
+            <span style="color:#334155;font-weight:700;">Always $\delta_{y_t}$</span><span style="color:#64748b;"> (full probability mass on the observed token)</span>
+          </div>
+        </div>
+
+        <!-- p-loss card -->
+        <div id="ploss-card" class="interp-card" style="background:#fffbeb;border:1px solid #fde68a;border-top:3px solid #d97706;"
+             onmouseenter="highlightMethod('ploss')" onmouseleave="highlightMethod(null)">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span style="width:16px;height:3px;background:#d97706;display:inline-block;border-radius:2px;"></span>
+            <span style="font-size:11.5px;font-weight:700;color:#b45309;letter-spacing:.04em;text-transform:uppercase;">p-loss</span>
+          </div>
+          <p style="font-size:12px;font-weight:700;color:#78350f;line-height:1.4;">
+            Confidence-scaled updates
+          </p>
+          <p style="font-size:11.5px;color:#92400e;line-height:1.55;">
+            Gradient scales with $p_y$: near-zero when uncertain ($p_y \approx 0$), approaches standard SFT strength as $p_y \to 1$.
+          </p>
+          <div style="background:#ffedd5;border-radius:6px;padding:8px 10px;font-size:11.5px;line-height:1.5;margin-top:auto;">
+            <span style="font-size:10px;font-weight:700;color:#d4a55b;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px;">Q-target</span>
+            <span style="color:#b45309;font-weight:700;">$p_y \to 0$: $Q \to p$</span><span style="color:#92400e;"> (no change); </span><span style="color:#b45309;font-weight:700;">$p_y \to 1$: $Q \to \delta_{y_t}$</span><span style="color:#92400e;"> (SFT)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  <div class="callout" style="border-left-color:#94a3b8;background:#f8fafc;color:#334155;font-style:normal;margin-top:-5px;">
+    <strong>Standard SFT's implicit assumption:</strong> every observed token is ideal and uniquely correct, regardless of noise, ambiguity, or alignment with the model's existing knowledge.
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ Q-TARGET FRAMEWORK ━━━━━━━━━━━━━━━ -->
+<section id="framework">
+  <div class="section-tag">Framework</div>
+  <h2 class="section-title">The Q-Target View</h2>
+  <p class="section-subtitle">Relax the one-hot target $\delta_{y_t}$ to account for label uncertainty.</p>
+
+  <p>But an observed token may be noisy, non-unique, or misaligned with the model. Instead of forcing a rigid one-hot target, we explicitly model for this uncertainty. We replace $\delta_y$ with a mixture distribution $Q_t$ controlled by two design choices:</p>
+
+  <div class="eq-block">
+    $$Q_t = \gamma_t \,\delta_{y_t} + (1 - \gamma_t)\,\tilde{\pi}_t$$
+  </div>
+
+  <table class="design-table" style="margin-top:24px;">
+    <thead>
+      <tr>
+        <th>Component</th>
+        <th>Design Question</th>
+        <th>Effect</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="method-tag tag-amber">$\gamma_t \in [0,1]$</span></td>
+        <td>How much should we trust the observed token $y_t$?</td>
+        <td>Controls imitation strength</td>
+      </tr>
+      <tr>
+        <td><span class="method-tag tag-blue">$\tilde{\pi}_t \in \Delta^{|\mathcal{V}|}$</span></td>
+        <td>Where should the remaining $(1-\gamma_t)$ mass go?</td>
+        <td>Shapes alternative supervision</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p style="margin-top:20px;">The training objective under $Q_t$ decomposes cleanly:</p>
+  <div class="eq-plain">
+    $$\mathcal{L}_Q(\theta) = {\color{#d97706}\gamma_t} \underbrace{\text{CE}(\delta_{y_t},\, \pi_\theta)}_{\text{imitate } y_t} + {\color{#d97706}(1-\gamma_t)} \underbrace{\text{CE}({\color{#2563eb}\tilde\pi_t},\, \pi_\theta)}_{\text{match alternatives}}$$
+  </div>
+  <p>This view shows that SFT training balances two forces: imitation of the label and matching of a residual distribution. Standard SFT simply sets $\gamma_t = 1$, collapsing the second term entirely.</p>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ UNIFYING VIEW ━━━━━━━━━━━━━━━ -->
+<section id="unifying">
+  <div class="section-tag">Unifying Lens</div>
+  <h2 class="section-title">SFT variants are implicit Q-target designs</h2>
+  <p class="section-subtitle">Seemingly different losses vary only in the choice of $\gamma_t$ and $\tilde\pi_t$.</p>
+
+  <div style="margin-bottom:1px;font-size:11.5px;color:#c1c8d0;display:flex;align-items:center;gap:6px;">
+    <span>Click any row to see method details</span>
+    <span>·</span>
+    <button id="toggleAllBtn" onclick="toggleAllRows()"
+      style="color:#c1c8d0;background:none;border:none;cursor:pointer;padding:0;font-size:11.5px;font-family:inherit;text-decoration:underline;text-underline-offset:2px;">
+      Expand all
+    </button>
+  </div>
+  <table class="design-table" style="font-size:12px;">
+    <thead>
+      <tr>
+        <th>Method</th>
+        <th>Category</th>
+        <th style="text-transform:none;">$\gamma_t$</th>
+        <th style="text-transform:none;">$\tilde\pi_t$</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Standard SFT -->
+      <tr class="expandable" data-target="detail-sft">
+        <td><strong>Standard SFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-gray">One-hot</span></td>
+        <td>$1$</td>
+        <td>—</td>
+      </tr>
+      <tr class="detail-row" id="detail-sft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{SFT} = -\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Maximize likelihood of every observed token.</div></div>
+      </div></td></tr>
+      <!-- DFT -->
+      <tr class="expandable" data-target="detail-dft">
+        <td><strong>DFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$p_t$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-dft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{DFT} = -\text{sg}[p_t]\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use probability weighting to connect SFT with an RL-style objective.<a href="https://arxiv.org/abs/2508.05629" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Beyond-log -->
+      <tr class="expandable" data-target="detail-beyondlog">
+        <td><strong>Beyond-log</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$p_t^\alpha$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-beyondlog"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^f = f(p_t), \quad \ell_t^\alpha = \frac{1-p_t^\alpha}{\alpha}$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use probability-dependent objectives to balance learning across model capacities.<a href="https://arxiv.org/abs/2510.00526" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- ProFiT -->
+      <tr class="expandable" data-target="detail-profit">
+        <td><strong>ProFiT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$m_t = \mathbf{1}\{p_t > \tau\}$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-profit"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$m_t = \mathbf{1}[\text{sg}(p_t) > \tau], \quad \ell_t^\text{ProFiT} = -m_t\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use probability to identify and train on core tokens.<a href="https://arxiv.org/abs/2601.09195" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- EAFT -->
+      <tr class="expandable" data-target="detail-eaft">
+        <td><strong>EAFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$\tilde{H}_t = H(\pi_{\theta,t}^{(k)})/\log k$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-eaft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\tilde{H}_t = \text{sg}\!\left[\frac{H(\pi_{\theta,t}^{(k)})}{\log k}\right], \quad \ell_t^\text{EAFT} = -\tilde{H}_t\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use entropy to weight uncertain or knowledge-conflicting tokens.<a href="https://arxiv.org/abs/2601.02151" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- iw-SFT -->
+      <tr class="expandable" data-target="detail-iwsft">
+        <td><strong>iw-SFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$w(\tau) = q(\tau)/\pi_\text{ref}(\tau)$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-iwsft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$w(\tau) = \frac{q(\tau)}{\pi_\text{ref}(\tau)}\;(w\text{ trajectory-level}), \quad \ell_t^\text{iw} = -w(\tau)\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use an auxiliary distribution to assign trajectory-level weights.<a href="https://arxiv.org/abs/2507.12856" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- CFT -->
+      <tr class="expandable" data-target="detail-cft">
+        <td><strong>CFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-amber">Label Trust</span></td>
+        <td>$c_t = \mathbf{1}\{y_t \text{ critical}\}$</td>
+        <td>$\pi_\theta(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-cft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$c_t = \mathbf{1}\!\left[\forall\tilde{y}_t \in \mathcal{A}_t,\;\text{Correct}(y_{&lt;t},\tilde{y}_t,y_{&gt;t})=0\right]$$ $$\ell_t^\text{CFT} = -c_t\log p_t$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Update only causally critical / irreplaceable tokens.<a href="https://arxiv.org/abs/2510.10974" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Label Smoothing -->
+      <tr class="expandable" data-target="detail-labelsmooth">
+        <td><strong>Label Smoothing</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$1 - \lambda$</td>
+        <td>$\text{Unif}(\mathcal{V})$</td>
+      </tr>
+      <tr class="detail-row" id="detail-labelsmooth"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{LS} = -\!\left[(1-\lambda)\log p_t + \frac{\lambda}{|\mathcal{V}|}\sum_{v\in\mathcal{V}}\log p_{\theta,t}(v)\right]$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Regularize overconfident predictions for better calibration.<a href="https://arxiv.org/abs/2508.00264" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- SFT + KL -->
+      <tr class="expandable" data-target="detail-sftkl">
+        <td><strong>SFT + KL</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$\frac{1}{1+\lambda}$</td>
+        <td>$\pi_\text{ref}(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-sftkl"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{KL} = -\log p_t + \lambda\,\text{KL}(\pi_\text{ref}(\cdot\mid x_t)\|\pi_\theta(\cdot\mid x_t))$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Constrain updates with a reference model to limit drift.<a href="https://arxiv.org/abs/2509.04259" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- ASFT -->
+      <tr class="expandable" data-target="detail-asft">
+        <td><strong>ASFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$\frac{p_t}{p_t+\lambda}$</td>
+        <td>$\pi_\text{base}(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-asft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{ASFT} = \ell_t^\text{DFT} + \lambda\,\text{KL}(\pi_\text{base}(\cdot\mid x_t)\|\pi_\theta(\cdot\mid x_t))$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Constrain updates in DFT to prevent distributional drift.<a href="https://arxiv.org/abs/2509.23753" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Proximal SFT -->
+      <tr class="expandable" data-target="detail-proximalsft">
+        <td><strong>Proximal SFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>clipping-dependent</td>
+        <td>$\pi_\text{old}(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-proximalsft"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$r_t = \frac{p_t}{\pi_\text{old}(y_t\mid x_t)}, \quad \ell_t^\text{PSFT} = -\min\!\left(r_t,\,\text{clip}(r_t,1-\epsilon,1+\epsilon)\right)$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Clip ratio to enforce updates within a trust region.<a href="https://arxiv.org/abs/2508.17784" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- GEM -->
+      <tr class="expandable" data-target="detail-gem">
+        <td><strong>GEM</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$\gamma_t^y = 1,\;\gamma_t^- = 1$</td>
+        <td>$\tilde\pi_t^+ = \pi_\theta(\cdot\mid x_t),\;\tilde\pi_t^- = \pi_\theta^{(\beta)}(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-gem"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$q_t(v) = \frac{\text{sg}[\pi_{\theta,t}(v)]^{1/\beta}}{\sum_{u\in\mathcal{V}}\text{sg}[\pi_{\theta,t}(u)]^{1/\beta}}$$ $$\ell_t^\text{GEM} = \text{CE}(\delta_{y_t},\pi_{\theta,t}) - \text{CE}(q_t,\pi_{\theta,t})$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Control probability transfer from alternatives to the observed token to preserve diversity.<a href="https://arxiv.org/abs/2408.16673" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Knowledge Distillation -->
+      <tr class="expandable" data-target="detail-kd">
+        <td><strong>Knowledge Distillation</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$0$</td>
+        <td>$\pi_T(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-kd"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{KD} = -\sum_{v\in\mathcal{V}}\pi_T(v\mid x_t)\log\pi_S(v\mid x_t)$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Use the teacher logit distribution as a soft target.<a href="https://arxiv.org/abs/1503.02531" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Distillation (Hybrid) -->
+      <tr class="expandable" data-target="detail-kdhybrid">
+        <td><strong>Distillation (Hybrid)</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-blue">Residual Dist.</span></td>
+        <td>$1 - \lambda$</td>
+        <td>$\pi_T(\cdot\mid x_t)$</td>
+      </tr>
+      <tr class="detail-row" id="detail-kdhybrid"><td colspan="4"><div class="detail-content">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$\ell_t^\text{KD-H} = (1-\lambda)[-\log\pi_S(y_t\mid x_t)] + \lambda\,D_\text{KL}(\pi_T(\cdot\mid x_t)\|\pi_S(\cdot\mid x_t))$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Combine hard-label imitation with teacher logit distribution for enriched soft supervision.<a href="https://arxiv.org/abs/1503.02531" class="detail-paper-link" target="_blank" rel="noopener" onclick="event.stopPropagation()">Paper ↗</a></div></div>
+      </div></td></tr>
+      <!-- Target-SFT -->
+      <tr class="expandable highlight-row" data-target="detail-targetsft">
+        <td><strong>Target-SFT</strong><svg class="expand-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M3 2l4 3-4 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></td>
+        <td><span class="method-tag tag-green">Both</span></td>
+        <td>$p_t$</td>
+        <td>$\tilde\pi_t^\text{guided} \propto \pi_\theta(\cdot\mid x_t)^{1-\eta}\,\pi_T(\cdot\mid x_t)^\eta$</td>
+      </tr>
+      <tr class="detail-row" id="detail-targetsft"><td colspan="4"><div class="detail-content detail-featured">
+        <div><div class="detail-label">Objective</div><div class="detail-formula">$$Q_t^\text{TARGET} = p_t\,\delta_{y_t} + (1-p_t)\,\tilde{\pi}_t^\text{guided}$$ $$\ell_t^\text{TARGET} = \text{CE}(\pi_\theta(\cdot\mid x_t),\, Q_t^\text{TARGET})$$</div></div>
+        <div><div class="detail-label">Motivation</div><div class="detail-motivation">Adaptively balance label imitation with teacher-guided fallback. Teacher influence scales with model uncertainty $1-p_t$.</div></div>
+      </div></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ TARGET-SFT ━━━━━━━━━━━━━━━ -->
+<section id="experiments">
+  <div class="section-tag">Target-SFT</div>
+  <h2 class="section-title">Design both branches of Q-target</h2>
+  <p class="section-subtitle">Define proxy for $\gamma_t$ and adaptively use teacher guidance in alternatives $\tilde\pi_t$.</p>
+
+  <div class="step-cards">
+
+    <!-- Step 1: Label Trust -->
+    <div class="step-card step-amber">
+      <div class="step-card-header">
+        <span class="step-tag step-tag-amber"><span class="step-tag-num">1</span>Label Trust</span>
+        <span class="step-symbol">$\gamma_t$</span>
+      </div>
+      <div class="step-card-body">
+        <p class="step-text">Model probability $\pi_\theta(y_t \mid x_t)$ naturally encodes the support for $y_t$ among all plausible continuations, based on statistical evidence from pretraining. We use this as proxy for label reliability:</p>
+        <div class="step-eq">$$\gamma_t \;=\; \pi_\theta(y_t \mid x_t)=\; p_y \;$$</div>
+      </div>
+    </div>
+
+    <!-- Step 2: Residual Distribution -->
+    <div class="step-card step-blue">
+      <div class="step-card-header">
+        <span class="step-tag step-tag-blue"><span class="step-tag-num">2</span>Residual Distribution</span>
+        <span class="step-symbol">$\tilde{\pi}_t$</span>
+      </div>
+      <div class="step-card-body">
+        <p class="step-text">To preserve model prior while allowing external supervision, a teacher distribution provides reward-style signals to reshape $\pi_\theta(\cdot\mid x_t)$. This yields a teacher-guided distribution with closed form:</p>
+        <div class="step-eq">$$\tilde{\pi}_t^\text{guided}(a) \;\propto\; \pi_\theta(a)^{1-\eta}\,\pi_T(a)^{\eta}$$</div>
+        <!-- <p class="step-caption">where $\eta$ controls teacher intensity, interpolating between the student ($\eta \to 0$) and teacher distribution ($\eta \to 1$).</p> -->
+      </div>
+    </div>
+
+    <!-- Step 3: Target-SFT — putting it together -->
+    <div class="step-card step-highlight">
+      <div class="step-card-header">
+        <span class="step-tag step-tag-green">Target-SFT</span>
+        <span class="step-symbol">Putting it together</span>
+      </div>
+      <div class="step-card-body">
+        <div class="step-eq">$$Q_t^\text{TARGET} \;=\; p_y\,\delta_{y_t} \;+\; (1-p_y)\,\tilde{\pi}_t^\text{guided}$$</div>
+        <p class="step-caption">Trusted token gets strong supervision, with target approaches standard SFT's one-hot $\delta_{y_t}$; while uncertain token allocates higher weight to teacher-guided alternatives, approaches $\tilde{\pi}_t$. We train with cross-entropy loss to match $Q_t^\text{TARGET}$.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- <h3 style="font-size:15px;font-weight:700;margin:24px 0 12px;">Adaptive supervision</h3> -->
+
+  <!--
+  <div style="margin:0 0 20px;border-radius:10px;border:1px solid #e5e7eb;padding:18px 20px;background:#f9fafb;">
+
+    <div style="display:grid;grid-template-columns:152px 1fr;gap:14px;align-items:center;margin-bottom:4px;margin-top:10px;">
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <span style="font-size:12px;font-weight:600;color:#92400e;">Imitation of $y_t$</span>
+        <span style="font-size:12px;font-weight:600;color:var(--blue);">Teacher-guided residual</span>
+      </div>
+
+      <div style="position:relative;display:flex;flex-direction:column;gap:12px;">
+        <div style="height:10px;border-radius:5px;background:rgba(217,119,6,0.12);overflow:hidden;">
+          <div class="bar-label-anim" style="height:100%;border-radius:5px;background:var(--amber);"></div>
+        </div>
+        <div style="height:10px;border-radius:5px;background:rgba(37,99,235,0.12);overflow:hidden;">
+          <div class="bar-teacher-anim" style="height:100%;border-radius:5px;background:var(--blue);"></div>
+        </div>
+        <div class="cursor-anim" style="position:absolute;top:-5px;bottom:-5px;width:1.5px;margin-left:-0.75px;background:rgba(100,116,139,0.45);border-radius:2px;pointer-events:none;">
+          <div style="position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:600;color:#64748b;background:rgba(249,250,251,0.92);padding:1px 5px;border-radius:3px;">$\gamma_t=p_y$</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="display:grid;grid-template-columns:152px 1fr;gap:14px;">
+      <div></div>
+      <div style="display:flex;justify-content:space-between;border-top:1px solid #f0f2f5;padding-top:8px;">
+        <div class="fade-low-anim">
+          <div style="font-size:11px;font-weight:600;color:var(--blue);">$y_t$ uncertain</div>
+          <div style="font-size:10.5px;color:var(--blue);margin-top:2px;">$Q_t \to \tilde{\pi}_t^\text{guided}$</div>
+        </div>
+        <div class="fade-high-anim" style="text-align:right;">
+          <div style="font-size:11px;font-weight:600;color:#92400e;">$y_t$ trusted</div>
+          <div style="font-size:10.5px;color:#92400e;margin-top:2px;">$Q_t \to \delta_{y_t}$</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <p style="margin-top:16px;font-size:15px;">This provides a <em>fallback supervision</em> that (1) avoids overfitting to uncertain labels, and (2) strengthens signals when a desired token is under-supported by student due to low $p_y$.</p>
+  -->
+
+
+  <div style="border-top:1px solid var(--border);margin-top:36px;padding-top:28px;">
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:16px;">
+      <span style="flex-shrink:0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;">Results</span>
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:0px;">Target-SFT improves reasoning performance across 10 dataset-model settings on math and medical benchmarks. While the baselines fluctuate, Target-SFT consistently achieves the best Average@16 results in every setting.</p>
+    </div>
+
+  <!-- <ul class="key-bullets" style="margin-bottom:28px;">
+    <li><span class="bullet-icon" style="background:var(--green);">✓</span><span>Target-SFT achieves the <strong>best Average@16</strong> across all evaluated settings.</span></li>
+    <li><span class="bullet-icon" style="background:var(--green);">✓</span><span>On math reasoning, Target-SFT improves over both standard SFT and p-loss in every case.</span></li>
+    <li><span class="bullet-icon" style="background:var(--green);">✓</span><span>On medical reasoning, Target-SFT remains strongest even when p-loss is less reliable than standard SFT.</span></li>
+  </ul> -->
+
+  <div class="chart-wrap" style="padding:16px 16px 12px;">
+    <img src="../img/publication_preview/all_avg.png"
+         alt="Performance summary: Average@16 accuracy across all 10 dataset-model settings"
+         style="width:100%;height:auto;display:block;border-radius:6px;">
+    <!-- <p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center;line-height:1.5;">
+      Summary of Average@16 accuracy across all 10 dataset-model settings.
+    </p> -->
+  </div>
+  </div>
+</section>
+
+<!-- ━━━━━━━━━━━━━━━ TAKEAWAYS ━━━━━━━━━━━━━━━ -->
+<!-- <section id="takeaways">
+  <div class="section-tag">Summary</div>
+  <h2 class="section-title">Key Takeaways</h2>
+
+  <div class="takeaway-grid">
+    <div class="takeaway-card">
+      <div class="takeaway-num">01</div>
+      <div class="takeaway-text">SFT is fundamentally a target distribution design problem, not just a choice of loss function.</div>
+    </div>
+    <div class="takeaway-card">
+      <div class="takeaway-num">02</div>
+      <div class="takeaway-text">$Q$-target framework reveals two design choices in SFT: $Q_t = \gamma_t \delta_{y_t} + (1-\gamma_t)\tilde\pi_t$, controlled by $(\gamma_t, \tilde\pi_t)$.</div>
+    </div>
+    <div class="takeaway-card">
+      <div class="takeaway-num">03</div>
+      <div class="takeaway-text">Standard SFT and many variants are  different choices of $\gamma_t$ and $\tilde\pi_t$, often implicitly.</div>
+    </div>
+    <div class="takeaway-card" style="border-color:var(--green);background:var(--green-light);">
+      <div class="takeaway-num" style="color:var(--green);">04</div>
+      <div class="takeaway-text">Target-SFT designs both $(\gamma_t, \tilde\pi_t)$ explicitly, achieves consistent gains across settings.</div>
+    </div>
+  </div>
+
+  <div class="callout callout-green" style="margin-top:16px;">
+    Beyond any particular SFT loss, we ask: <strong>what target distribution should the model learn?</strong>
+  </div>
+</section> -->
+
+<!-- ━━━━━━━━━━━━━━━ BIBTEX ━━━━━━━━━━━━━━━ -->
+<section id="bibtex">
+  <!-- <div class="section-tag">Citation</div> -->
+  <h2 class="section-title">BibTeX</h2>
+  <pre style="background:var(--bg-alt);border:1px solid var(--border);border-radius:8px;padding:20px;font-size:13px;overflow-x:auto;line-height:1.6;">@article{xie2026targetsft,
+  title     = {A Unifying Lens on Supervised Fine-Tuning Through Target Distribution Design},
+  author    = {Tong Xie, Yuanhao Ban, Yunqi Hong, Sohyun An, Yihang Chen, Cho-Jui Hsieh},
+  journal   = {arXiv},
+  year      = {2026}
+}</pre>
+</section>
+
+</div><!-- /page-wrap -->
+
+<footer>
+  <div class="page-wrap">
+    <!-- Target-SFT &nbsp;·&nbsp; NeurIPS 2026 &nbsp;·&nbsp; -->
+    Target-SFT &nbsp;·&nbsp; May 2026
+  </div>
+</footer>
+
+<script>
+/* ─── One-hot bar chart ─── */
+
+/* ─── Comparison chart: SFT vs p-loss (both token types, interactive) ─── */
+const pyVals = Array.from({ length: 101 }, (_, i) => i / 100);
+
+// Q-target values
+const sftCorrectData     = pyVals.map(() => 1);
+const sftIncorrectData   = pyVals.map(() => 0);
+const plossCorrectData   = pyVals.map(py => 2 * py - py * py);
+const plossIncorrectData = pyVals.map(py => (1 - py) * (1 - py));
+
+// Gradient values g_k = ∂L/∂z_k (simplified 2-class: p_k = 1 − p_y)
+// Derived from Q_k = p_k − g_k  →  g_k = p_k − Q_k
+const gradSFTCorrect     = pyVals.map(py => 1 - py);           // −g(y) for SFT:   1−p_y
+const gradSFTIncorrect   = buildGradSFTOtherLine(0.3);         // −g(k) for SFT:   −p_k  (domain-restricted, init py=0.3)
+const gradPlossCorrect   = pyVals.map(py => py * (1 - py));    // −g(y) for p-loss: p_y(1−p_y)
+const gradPlossIncorrect = buildGradOtherLine(0.3);            // −g(k) for p-loss: −p_y·p_k (domain-restricted, init py=0.3)
+
+// Plugin: vertical indicator line + colored dots at the current slider position
+const vertLinePlugin = {
+  id: 'vertLine',
+  afterDraw(chart, args, opts) {
+    const idx = opts.xIdx;
+    if (idx === undefined || idx === null) return;
+    const { ctx, chartArea, scales } = chart;
+    const meta0 = chart.getDatasetMeta(0);
+    if (!meta0.data || !meta0.data[idx]) return;
+    const xPx = meta0.data[idx].x;
+
+    ctx.save();
+    ctx.strokeStyle = '#374151';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(xPx, chartArea.top);
+    ctx.lineTo(xPx, chartArea.bottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    const excludes = opts.excludeDatasets || [];
+    chart.data.datasets.forEach((ds, i) => {
+      if (excludes.includes(i)) return;
+      const val = ds.data[idx];
+      if (val === undefined || val === null) return;
+      const yPx = scales.y.getPixelForValue(val);
+      ctx.beginPath();
+      ctx.arc(xPx, yPx, 5, 0, Math.PI * 2);
+      ctx.fillStyle  = ds.borderColor;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+};
+
+// Plugin: position absolutely-placed HTML/KaTeX label elements over each curve
+const curveLabelPlugin = {
+  id: 'curveLabel',
+  afterDraw(chart, args, opts) {
+    if (!opts || !opts.items) return;
+    const { scales } = chart;
+    opts.items.forEach(({ dsIdx, xIdx, elId, dx = 7, dy = 0 }) => {
+      if (!elId) return;
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const meta = chart.getDatasetMeta(dsIdx);
+      const data = chart.data.datasets[dsIdx].data;
+      if (!meta.data || !data) { el.style.display = 'none'; return; }
+      // If the configured anchor is outside the curve's current domain (null due
+      // to domain restriction on "other-token" lines), walk back to the last
+      // valid point so the label stays pinned to the visible curve.
+      let i = Math.min(xIdx, data.length - 1);
+      while (i >= 0 && (data[i] == null || !meta.data[i])) i--;
+      if (i < 0) { el.style.display = 'none'; return; }
+      el.style.display = 'block';
+      el.style.left = (meta.data[i].x + dx) + 'px';
+      el.style.top  = (scales.y.getPixelForValue(data[i]) + dy) + 'px';
+    });
+  }
+};
+
+// Plugin: filled dot on observed-token curves tracking the slider position
+const slideDotPlugin = {
+  id: 'slideDot',
+  afterDraw(chart, args, opts) {
+    if (!opts || opts.xIdx === undefined) return;
+    const { ctx, scales } = chart;
+    const idx = opts.xIdx;
+    (opts.datasets || []).forEach(({ dsIdx, color }) => {
+      const meta = chart.getDatasetMeta(dsIdx);
+      if (!meta.data || !meta.data[idx]) return;
+      const val = chart.data.datasets[dsIdx].data[idx];
+      if (val == null) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(meta.data[idx].x, scales.y.getPixelForValue(val), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+};
+
+Chart.register(vertLinePlugin, curveLabelPlugin, slideDotPlugin);
+
+/* Gradient chart */
+const gradChart = new Chart(
+  document.getElementById('gradChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: pyVals.map(v => v.toFixed(2)),
+    datasets: [
+      { label: 'SFT g(y)',     data: gradSFTCorrect,     borderColor: '#475569', borderWidth: 2.5, pointRadius: 0, tension: 0,   borderDash: [] },
+      { label: 'SFT g(k)',     data: gradSFTIncorrect,   borderColor: '#475569', borderWidth: 2.5, pointRadius: 0, tension: 0,   borderDash: [7, 4] },
+      { label: 'p-loss g(y)',  data: gradPlossCorrect,   borderColor: '#d97706', borderWidth: 2.5, pointRadius: 0, tension: 0.3, borderDash: [] },
+      { label: 'p-loss g(k)',  data: gradPlossIncorrect, borderColor: '#d97706', borderWidth: 2.5, pointRadius: 0, tension: 0,   borderDash: [7, 4] }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 1,
+    animation: false,
+    plugins: {
+      legend:  { display: false },
+      tooltip: { enabled: false },
+      slideDot: {
+        xIdx: 30,
+        datasets: [
+          { dsIdx: 0, color: '#475569' },
+          { dsIdx: 2, color: '#d97706' }
+        ]
+      },
+      curveLabel: {
+        items: [
+          { dsIdx: 0, xIdx: 25, elId: 'grad-label-0', dx: 7, dy: -16 },
+          { dsIdx: 2, xIdx: 25, elId: 'grad-label-2', dx: 7, dy: -14 },
+          { dsIdx: 3, xIdx: 60, elId: 'grad-label-3', dx: 7, dy:  14 },
+          { dsIdx: 1, xIdx: 60, elId: 'grad-label-1', dx: 7, dy:  16 }
+        ]
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Current probability', font: { size: 10.5 } },
+        min: '0.00', max: '1.00', offset: false,
+        ticks: { callback: (v, i) => i % 20 === 0 ? (i === 0 ? '0' : (i / 100).toFixed(1)) : null, font: { size: 10 } },
+        grid:  { color: 'rgba(0,0,0,0.04)' }
+      },
+      y: {
+        min: -1, max: 1,
+        title: { display: true, text: '−∂L/∂z', font: { size: 11 } },
+        ticks: { stepSize: 0.5 },
+        grid: {
+          color:     ctx => ctx.tick.value === 0 ? '#d1d5db' : 'rgba(0,0,0,0.04)',
+          lineWidth: ctx => ctx.tick.value === 0 ? 1.5 : 1
+        }
+      }
+    }
+  }
+});
+
+/* Helpers: other-token gradient lines, domain-restricted to p_k ∈ [0, 1−p_y] */
+function buildGradSFTOtherLine(py) {
+  const maxPk = 1 - py;
+  return pyVals.map(pk => pk <= maxPk + 0.004 ? -pk : null);
+}
+function buildGradOtherLine(py) {
+  const maxPk = 1 - py;
+  return pyVals.map(pk => pk <= maxPk + 0.004 ? -py * pk : null);
+}
+
+/* Helper: SFT other-token Q line Q = 0 for p_k ∈ [0, 1-p_y] */
+function buildQSFTOtherLine(py) {
+  const maxPk = 1 - py;
+  return pyVals.map(pk => pk <= maxPk + 0.004 ? 0 : null);
+}
+
+/* Helper: other-token Q line Q = (1-py)*pk for pk in [0, 1-py] */
+function buildOtherLine(py) {
+  const slope = 1 - py;
+  return pyVals.map(pk => pk <= slope + 0.004 ? slope * pk : null);
+}
+
+/* Q-target: combined chart — y_t curve + other-token k rotating line */
+const compChart = new Chart(
+  document.getElementById('compChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: pyVals.map(v => v.toFixed(2)),
+    datasets: [
+      { label: 'SFT Q(y)',
+        data: sftCorrectData,
+        borderColor: '#334155', borderWidth: 4.5, pointRadius: 0, tension: 0, borderDash: [] },
+      { label: 'p-loss Q(y)',
+        data: plossCorrectData,
+        borderColor: '#d97706', borderWidth: 2.5, pointRadius: 0, tension: 0.3, borderDash: [] },
+      { label: 'SFT Q(k)',
+        data: buildQSFTOtherLine(0.3),
+        borderColor: '#334155', borderWidth: 4.5, pointRadius: 0, tension: 0, borderDash: [7, 4] },
+      { label: 'p-loss Q(k)',
+        data: buildOtherLine(0.3),
+        borderColor: '#d97706',
+        borderWidth: 2.5, pointRadius: 0, tension: 0,
+        fill: false, spanGaps: false, borderDash: [6, 3] },
+      { label: 'Q = p',
+        data: pyVals.map(v => v),
+        borderColor: 'rgba(156,163,175,0.35)', borderWidth: 1,
+        pointRadius: 0, tension: 0, borderDash: [2, 3] }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 1,
+    animation: false,
+    plugins: {
+      legend:  { display: false },
+      tooltip: { enabled: false },
+      slideDot: {
+        xIdx: 30,
+        datasets: [
+          { dsIdx: 0, color: '#334155' },
+          { dsIdx: 1, color: '#d97706' }
+        ]
+      },
+      curveLabel: {
+        items: [
+          { dsIdx: 0, xIdx: 20, elId: 'comp-label-0', dx: 7, dy: 15 },
+          { dsIdx: 1, xIdx: 20, elId: 'comp-label-1', dx: 7, dy:  14 },
+          { dsIdx: 2, xIdx: 62, elId: 'comp-label-2', dx: 7, dy: -12 },
+          { dsIdx: 3, xIdx: 30, elId: 'comp-label-3', dx: 7, dy:  14 }
+        ]
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Current probability', font: { size: 10 } },
+        min: '0.00', max: '1.00', offset: false,
+        ticks: { callback: (v, i) => i % 20 === 0 ? (i === 0 ? '0' : (i / 100).toFixed(1)) : null, font: { size: 9 } },
+        grid:  { color: 'rgba(0,0,0,0.04)' }
+      },
+      y: {
+        min: 0, max: 1,
+        title: { display: true, text: 'Target Probability', font: { size: 10 } },
+        ticks: { stepSize: 0.5 },
+        grid:  { color: 'rgba(0,0,0,0.04)' }
+      }
+    }
+  }
+});
+
+function onPySlider(val) {
+  const idx = parseInt(val);
+  const py  = idx / 100;
+
+  document.getElementById('pyVal').textContent = py.toFixed(2);
+
+  // Update other-token Q lines (domain-restricted) + observed dot position
+  compChart.data.datasets[2].data = buildQSFTOtherLine(py);
+  compChart.data.datasets[3].data = buildOtherLine(py);
+  compChart.options.plugins.slideDot.xIdx = idx;
+  compChart.update('none');
+
+  // Update other-token gradient lines (domain-restricted) + observed dot position
+  gradChart.data.datasets[1].data = buildGradSFTOtherLine(py);
+  gradChart.data.datasets[3].data = buildGradOtherLine(py);
+  gradChart.options.plugins.slideDot.xIdx = idx;
+  gradChart.update('none');
+
+  // Pulse the connector badge
+  const badge = document.getElementById('derivesBadge');
+  if (badge && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    badge.classList.remove('pulse');
+    void badge.offsetWidth;
+    badge.classList.add('pulse');
+  }
+}
+
+onPySlider(30);
+
+/* ── Hover-highlight: dim one token type's curves while hovering the other ── */
+function highlightToken(token) {
+  const DIM = 0.12;
+  const obsA    = token === 'others'   ? DIM : 1;
+  const othersA = token === 'observed' ? DIM : 1;
+
+  const sftG   = a => a < 1 ? `rgba(71,85,105,${a})`  : '#475569';
+  const sftQ   = a => a < 1 ? `rgba(51,65,85,${a})`   : '#334155';
+  const plossC = a => a < 1 ? `rgba(217,119,6,${a})`  : '#d97706';
+
+  // gradChart: observed=[0,2], others=[1,3]
+  gradChart.data.datasets[0].borderColor = sftG(obsA);
+  gradChart.data.datasets[2].borderColor = plossC(obsA);
+  gradChart.data.datasets[1].borderColor = sftG(othersA);
+  gradChart.data.datasets[3].borderColor = plossC(othersA);
+  gradChart.options.plugins.slideDot.datasets[0].color = sftG(obsA);
+  gradChart.options.plugins.slideDot.datasets[1].color = plossC(obsA);
+  gradChart.update('none');
+
+  // compChart: observed=[0,1], others=[2,3]
+  compChart.data.datasets[0].borderColor = sftQ(obsA);
+  compChart.data.datasets[1].borderColor = plossC(obsA);
+  compChart.data.datasets[2].borderColor = sftQ(othersA);
+  compChart.data.datasets[3].borderColor = plossC(othersA);
+  compChart.options.plugins.slideDot.datasets[0].color = sftQ(obsA);
+  compChart.options.plugins.slideDot.datasets[1].color = plossC(obsA);
+  compChart.update('none');
+
+  // Curve label opacity: observed=[0,2 grad; 0,1 comp], others=[1,3 grad; 2,3 comp]
+  ['grad-label-0','grad-label-2'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=obsA; });
+  ['grad-label-1','grad-label-3'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=othersA; });
+  ['comp-label-0','comp-label-1'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=obsA; });
+  ['comp-label-2','comp-label-3'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=othersA; });
+}
+
+/* ── Hover-highlight: dim one method's curves while hovering the other card ── */
+function highlightMethod(method) {
+  const DIM = 0.12;
+  const sftA   = method === 'ploss' ? DIM : 1;
+  const plossA = method === 'sft'   ? DIM : 1;
+
+  const sftG   = a => a < 1 ? `rgba(71,85,105,${a})`   : '#475569';
+  const sftQ   = a => a < 1 ? `rgba(51,65,85,${a})`    : '#334155';
+  const plossC = a => a < 1 ? `rgba(217,119,6,${a})`   : '#d97706';
+
+  // gradChart: SFT=[0,1], p-loss=[2,3]
+  gradChart.data.datasets[0].borderColor = sftG(sftA);
+  gradChart.data.datasets[1].borderColor = sftG(sftA);
+  gradChart.data.datasets[2].borderColor = plossC(plossA);
+  gradChart.data.datasets[3].borderColor = plossC(plossA);
+  gradChart.options.plugins.slideDot.datasets[0].color = sftG(sftA);
+  gradChart.options.plugins.slideDot.datasets[1].color = plossC(plossA);
+  gradChart.update('none');
+
+  // compChart: SFT=[0,2], p-loss=[1,3]
+  compChart.data.datasets[0].borderColor = sftQ(sftA);
+  compChart.data.datasets[2].borderColor = sftQ(sftA);
+  compChart.data.datasets[1].borderColor = plossC(plossA);
+  compChart.data.datasets[3].borderColor = plossC(plossA);
+  compChart.options.plugins.slideDot.datasets[0].color = sftQ(sftA);
+  compChart.options.plugins.slideDot.datasets[1].color = plossC(plossA);
+  compChart.update('none');
+
+  // Curve label opacity
+  ['grad-label-0','grad-label-1'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=sftA; });
+  ['grad-label-2','grad-label-3'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=plossA; });
+  ['comp-label-0','comp-label-2'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=sftA; });
+  ['comp-label-1','comp-label-3'].forEach(id => { const el=document.getElementById(id); if(el) el.style.opacity=plossA; });
+
+  // Card ring highlight
+  const sftCard   = document.getElementById('sft-card');
+  const plossCard = document.getElementById('ploss-card');
+  if (sftCard)   sftCard.style.boxShadow   = method === 'sft'   ? '0 0 0 2px #334155' : 'none';
+  if (plossCard) plossCard.style.boxShadow = method === 'ploss' ? '0 0 0 2px #d97706' : 'none';
+}
+
+/* ── Assign category classes for left-border connector ── */
+document.querySelectorAll('tr.expandable').forEach(function(tr) {
+  var tag = tr.querySelector('.method-tag');
+  if (!tag) return;
+  var cat = tag.classList.contains('tag-gray')  ? 'cat-gray'  :
+            tag.classList.contains('tag-amber') ? 'cat-amber' :
+            tag.classList.contains('tag-blue')  ? 'cat-blue'  :
+            tag.classList.contains('tag-green') ? 'cat-green' : null;
+  if (!cat) return;
+  tr.classList.add(cat);
+  var detailRow = document.getElementById(tr.dataset.target);
+  if (detailRow) detailRow.classList.add(cat);
+});
+
+/* ── Expandable table rows ── */
+document.querySelectorAll('tr.expandable').forEach(function(tr) {
+  tr.addEventListener('click', function() {
+    var detailRow = document.getElementById(this.dataset.target);
+    if (!detailRow) return;
+    var content = detailRow.querySelector('.detail-content');
+    var isOpen = content.classList.contains('open');
+    content.classList.toggle('open', !isOpen);
+    detailRow.classList.toggle('open', !isOpen);
+    this.classList.toggle('open', !isOpen);
+    syncToggleBtn();
+  });
+});
+
+function syncToggleBtn() {
+  var btn = document.getElementById('toggleAllBtn');
+  if (!btn) return;
+  var rows = document.querySelectorAll('tr.expandable');
+  var allOpen = Array.from(rows).every(function(r) { return r.classList.contains('open'); });
+  btn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+}
+
+function toggleAllRows() {
+  var rows = document.querySelectorAll('tr.expandable');
+  var allOpen = Array.from(rows).every(function(r) { return r.classList.contains('open'); });
+  var open = !allOpen;
+  rows.forEach(function(tr) {
+    var detailRow = document.getElementById(tr.dataset.target);
+    if (!detailRow) return;
+    var content = detailRow.querySelector('.detail-content');
+    content.classList.toggle('open', open);
+    detailRow.classList.toggle('open', open);
+    tr.classList.toggle('open', open);
+  });
+  syncToggleBtn();
+}
+
+/* ── TOC active-section highlighting ── */
+(function () {
+  var sections = Array.from(document.querySelectorAll('section[id]'));
+  var tocLinks = document.querySelectorAll('nav.toc a[href^="#"]');
+  var toc = document.querySelector('nav.toc');
+  if (!sections.length || !tocLinks.length) return;
+
+  function updateActive() {
+    var threshold = (toc ? toc.offsetHeight : 0) + 16;
+    var current = sections[0].id;
+    sections.forEach(function (s) {
+      if (s.getBoundingClientRect().top < threshold) current = s.id;
+    });
+    tocLinks.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+}());
+</script>
+
+</body>
+</html>
