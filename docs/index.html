@@ -670,6 +670,25 @@ section + section { border-top: 1px solid var(--border); }
   background: var(--green-light);
   border-bottom-color: rgba(5,150,105,0.2);
 }
+/* Combined card: two stacked steps within one card */
+.step-card-combined .step-card-header {
+  border-bottom: none;
+  padding: 8px 14px 2px;
+}
+.step-card-combined .step-card-header-divider {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.step-card-combined .step-card-body {
+  padding: 4px 18px 8px;
+  gap: 4px;
+}
+.step-card-combined .step-eq {
+  background: transparent;
+}
+.step-card-combined .step-text {
+  line-height: 1.5;
+}
 /* Intuition boxes */
 .intuition-grid {
   display: grid;
@@ -787,6 +806,14 @@ footer {
 }
 .chart-canvas-holder {
   position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+.chart-canvas-holder > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
 }
 @media (max-width: 620px) {
   .chart-figures-row { gap: 16px; }
@@ -1002,7 +1029,7 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
   <p class="section-subtitle">Invert the cross-entropy gradient to find out: $Q_k = p_k - g_k$.</p>
 
   <div class="chart-wrap" style="padding:12px 10px 0px;">
-    <img src="img/pages/target_sft_main.png"
+    <img src="img/figs/target_sft_main.png"
          alt="Illustration: dataset token → loss gradients → induced target distribution"
          style="width:100%;height:auto;display:block;border-radius:6px;">
   </div>
@@ -1502,8 +1529,8 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 
   <div class="step-cards">
 
-    <!-- Step 1: Label Trust -->
-    <div class="step-card step-amber">
+    <!-- Steps 1 + 2 combined: Label Trust & Residual Distribution -->
+    <div class="step-card step-card-combined">
       <div class="step-card-header">
         <span class="step-tag step-tag-amber"><span class="step-tag-num">1</span>Label Trust</span>
         <span class="step-symbol">$\gamma_t$</span>
@@ -1512,18 +1539,13 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
         <p class="step-text">Model probability $\pi_\theta(y_t \mid x_t)$ naturally encodes the support for $y_t$ among all plausible continuations, based on statistical evidence from pretraining. We use this as proxy for label reliability:</p>
         <div class="step-eq">$$\gamma_t \;=\; \pi_\theta(y_t \mid x_t)=\; p_y \;$$</div>
       </div>
-    </div>
-
-    <!-- Step 2: Residual Distribution -->
-    <div class="step-card step-blue">
-      <div class="step-card-header">
+      <div class="step-card-header step-card-header-divider">
         <span class="step-tag step-tag-blue"><span class="step-tag-num">2</span>Residual Distribution</span>
         <span class="step-symbol">$\tilde{\pi}_t$</span>
       </div>
       <div class="step-card-body">
         <p class="step-text">To preserve model prior while allowing external supervision, a teacher distribution provides reward-style signals to reshape $\pi_\theta(\cdot\mid x_t)$. This yields a teacher-guided distribution with closed form:</p>
         <div class="step-eq">$$\tilde{\pi}_t^\text{guided}(a) \;\propto\; \pi_\theta(a)^{1-\eta}\,\pi_T(a)^{\eta}$$</div>
-        <!-- <p class="step-caption">where $\eta$ controls teacher intensity, interpolating between the student ($\eta \to 0$) and teacher distribution ($\eta \to 1$).</p> -->
       </div>
     </div>
 
@@ -1600,7 +1622,7 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
   </ul> -->
 
   <div class="chart-wrap" style="padding:16px 16px 12px;">
-    <img src="img/publication_preview/all_avg.png"
+    <img src="img/figs/all_avg.png"
          alt="Performance summary: Average@16 accuracy across all 10 dataset-model settings"
          style="width:100%;height:auto;display:block;border-radius:6px;">
     <!-- <p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center;line-height:1.5;">
