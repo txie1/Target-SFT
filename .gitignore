@@ -3,3 +3,18 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+
+# experiment artifacts
+checkpoints/
+results/
+outputs/
+wandb/
+*.log
+
+# data & caches (download / generate locally)
+data/**/*.parquet
+data/teacher_cache/
+*.pt
+
+# scripts
+scripts/**/*.sh

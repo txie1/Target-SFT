@@ -958,12 +958,12 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 
 <!-- ━━━━━━━━━━━━━━━ TOC ━━━━━━━━━━━━━━━ -->
 <nav class="toc">
-  <a href="#tldr">Overview</a><span class="toc-sep">·</span>
+  <a href="#overview">Overview</a><span class="toc-sep">·</span>
   <a href="#motivation">Motivation</a><span class="toc-sep">·</span>
   <a href="#example">Example</a><span class="toc-sep">·</span>
   <a href="#framework">Framework</a><span class="toc-sep">·</span>
-  <a href="#unifying">Unify</a><span class="toc-sep">·</span>
-  <a href="#experiments">Target-SFT</a>
+  <a href="#unify">Unify</a><span class="toc-sep">·</span>
+  <a href="#target-sft">Target-SFT</a>
   <!-- <a href="#takeaways">Takeaways</a> -->
 </nav>
 
@@ -1001,7 +1001,7 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 </section>
 
 <!-- ━━━━━━━━━━━━━━━ TL;DR ━━━━━━━━━━━━━━━ -->
-<section id="tldr" style="padding-top:28px;">
+<section id="overview" style="padding-top:28px;">
   <div class="section-tag">Overview</div>
   <div class="callout" style="margin-top:10px;">
     SFT is usually studied through its loss function, but each loss implicitly defines a <strong>target distribution</strong> the model is pushed toward.  We make this view explicit with the <strong>Q-target framework</strong>, which unifies existing SFT variants under two key design choices, and propose <strong>Target-SFT</strong> to adaptively shape both choices.
@@ -1329,7 +1329,7 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 </section>
 
 <!-- ━━━━━━━━━━━━━━━ UNIFYING VIEW ━━━━━━━━━━━━━━━ -->
-<section id="unifying">
+<section id="unify">
   <div class="section-tag">Unifying Lens</div>
   <h2 class="section-title">SFT variants are implicit Q-target designs</h2>
   <p class="section-subtitle">Seemingly different losses vary only in the choice of $\gamma_t$ and $\tilde\pi_t$.</p>
@@ -1522,7 +1522,7 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 </section>
 
 <!-- ━━━━━━━━━━━━━━━ TARGET-SFT ━━━━━━━━━━━━━━━ -->
-<section id="experiments">
+<section id="target-sft">
   <div class="section-tag">Target-SFT</div>
   <h2 class="section-title">Design both branches of Q-target</h2>
   <p class="section-subtitle">Define proxy for $\gamma_t$ and adaptively use teacher guidance in alternatives $\tilde\pi_t$.</p>
@@ -1683,6 +1683,17 @@ tr.expandable.highlight-row.open td:first-child { border-left: none !important; 
 </footer>
 
 <script>
+/* ─── TOC: scroll without changing the URL ─── */
+document.querySelectorAll('nav.toc a[href^="#"]').forEach(link => {
+  link.addEventListener('click', e => {
+    const id = link.getAttribute('href').slice(1);
+    const target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
 /* ─── One-hot bar chart ─── */
 
 /* ─── Comparison chart: SFT vs p-loss (both token types, interactive) ─── */
