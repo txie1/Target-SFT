@@ -1,8 +1,15 @@
 # A Unifying Lens on Supervised Fine-Tuning Through Target Distribution Design
 
+[![arXiv](https://img.shields.io/badge/arXiv-2606.11189-b31b1b?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2606.11189)
+[![Website](https://img.shields.io/badge/Website-Target--SFT-1f8fd0?style=flat-square&logo=github&logoColor=white)](https://txie1.github.io/Target-SFT/)
+
 SFT is usually studied through its loss function, but each loss implicitly defines a *target distribution* the model is pushed toward. We make this view explicit with the **Q-target framework**, which relaxes imitation and allows alternatives when the label is uncertain. This unifies many SFT variants as implicit choices of target distribution. We further present **Target-SFT** and show that it outperforms across all 10 dataset/model settings evaluated.
 
-> *Beyond the choice of loss, **SFT is a choice of target distribution.** The target is what the model actually learns.*
+<p align="center">
+  <img src="docs/img/figs/figure_1.png" alt="Q-target framework: SFT as target distribution design" width="100%">
+</p>
+
+<!-- > *Beyond the choice of loss, **SFT is a choice of target distribution.** The target is what the model actually learns.* -->
 
 ---
 
@@ -152,10 +159,12 @@ The implementation of this repository is built upon [veRL](https://github.com/vo
 ## Citation
 
 ```bibtex
-@article{xie2026targetsft,
+@misc{targetsft2026,
   title  = {A Unifying Lens on Supervised Fine-Tuning Through Target Distribution Design},
   author = {Xie, Tong and Ban, Yuanhao and Hong, Yunqi and An, Sohyun and Chen, Yihang and Hsieh, Cho-Jui},
   year   = {2026},
+  eprint = {2606.11189},
+  url    = {https://arxiv.org/abs/2606.11189}
 }
 ```
 
